@@ -60,7 +60,7 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 # JWT Configuration
 # ========================================
 
-_DEV_FALLBACK_SECRET = "inviai-dev-only-secret-do-not-use-in-production"
+_DEV_FALLBACK_SECRET = "enviai-dev-only-secret-do-not-use-in-production"
 SECRET_KEY = os.getenv("JWT_SECRET_KEY")
 if not SECRET_KEY:
     if os.getenv("ENVIRONMENT", "development") != "development":

@@ -1,9 +1,12 @@
 // Navbar Component - Top navigation bar
 'use client';
 
-import React, { useState } from 'react';
-import { Bell, Search, Settings, User, Menu, Moon, Sun, LogOut } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Search, Settings, User, Menu, Moon, Sun, LogOut } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { StockSearchModal } from '@/app/components/dashboard/StockSearchModal';
+import { addToWatchlist } from '@/app/components/dashboard/Watchlist';
 
 interface NavbarProps {
   onMenuClick?: () => void;
@@ -20,6 +23,12 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
+  const router = useRouter();
+
+  useEffect(() => {
+    setIsDarkMode(document.documentElement.classList.contains('dark'));
+  }, []);
 
   const toggleDarkMode = () => {
     setIsDarkMode(!isDarkMode);
@@ -58,14 +67,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           </Link>
 
           {/* Search bar - hidden on mobile */}
-          <div className="hidden md:flex items-center gap-2 bg-gray-100 dark:bg-gray-700 rounded-lg px-3 py-2 w-80">
+          <button
+            type="button"
+            onClick={() => setShowSearch(true)}
+            className="hidden md:flex items-center gap-2 bg-gray-100 dark:bg-gray-700 rounded-lg px-3 py-2 w-80 text-left hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+          >
             <Search className="w-4 h-4 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search stocks, portfolios..."
-              className="bg-transparent border-none outline-none text-sm text-gray-700 dark:text-gray-300 w-full placeholder-gray-400"
-            />
-          </div>
+            <span className="text-sm text-gray-400">Search NSE stocks to watch...</span>
+          </button>
         </div>
 
         {/* Right section */}
@@ -81,12 +90,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             ) : (
               <Moon className="w-5 h-5 text-gray-600 dark:text-gray-300" />
             )}
-          </button>
-
-          {/* Notifications */}
-          <button className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors relative">
-            <Bell className="w-5 h-5 text-gray-600 dark:text-gray-300" />
-            <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
           </button>
 
           {/* Settings */}
@@ -156,6 +159,15 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
       </div>
+      <StockSearchModal
+        isOpen={showSearch}
+        onClose={() => setShowSearch(false)}
+        onSelectStock={(stock) => {
+          addToWatchlist(stock.symbol);
+          setShowSearch(false);
+          router.push('/dashboard');
+        }}
+      />
     </nav>
   );
 };

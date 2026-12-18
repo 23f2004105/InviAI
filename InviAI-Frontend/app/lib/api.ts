@@ -395,6 +395,47 @@ export interface OptimizationResult {
   holdings: OptimizationHolding[];
 }
 
+export interface AnalyticsCheck {
+  title: string;
+  status: 'good' | 'warning';
+  message: string;
+}
+
+export interface PortfolioAnalytics {
+  total_value: number;
+  total_cost: number;
+  total_return: number | null;
+  holdings_count: number;
+  sectors: { name: string; value: number; percentage: number }[];
+  largest_holding: { symbol: string; percentage: number } | null;
+  returns: {
+    daily: number | null;
+    weekly: number | null;
+    monthly: number | null;
+    ytd: number;
+    one_year: number;
+    annualized: number;
+  } | null;
+  risk: {
+    volatility: number;
+    sharpe_ratio: number | null;
+    beta: number | null;
+    max_drawdown: number;
+    value_at_risk: number;
+    value_at_risk_amount: number;
+  } | null;
+  history_days: number;
+  checks: AnalyticsCheck[];
+  is_sample_data: boolean;
+}
+
+export const getAnalytics = async (): Promise<PortfolioAnalytics> => {
+  if (isDemoSession()) {
+    throw new Error('Create an account to see analytics for your own holdings.');
+  }
+  return apiRequest<PortfolioAnalytics>('/api/analytics/');
+};
+
 export const optimizePortfolio = async (portfolioId: string, risk: RiskProfile): Promise<OptimizationResult> => {
   if (isDemoSession()) {
     throw new Error('Create an account to optimize a real portfolio.');

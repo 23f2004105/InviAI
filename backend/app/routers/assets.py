@@ -6,7 +6,8 @@ CRUD endpoints for portfolio assets
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List, Optional
-from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from pydantic import BaseModel, Field
 
 from app.database import get_db
@@ -94,6 +95,68 @@ def recalculate_portfolio(db: Session, portfolio: Portfolio):
     portfolio.total_returns = total_value - total_cost
     portfolio.total_returns_percentage = (portfolio.total_returns / total_cost * 100) if total_cost > 0 else 0
     db.commit()
+
+
+# Holdings priced longer ago than this are re-priced when portfolios are listed
+PRICE_MAX_AGE = timedelta(minutes=5)
+
+
+def _as_utc(value: Optional[datetime]) -> Optional[datetime]:
+    """SQLite returns naive datetimes; treat them as UTC."""
+    if value is None:
+        return None
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+def _apply_price(asset: Asset, price: float, when: datetime) -> None:
+    asset.current_price = price
+    asset.current_value = asset.quantity * price
+    asset.unrealized_gain_loss = asset.current_value - asset.total_cost
+    asset.unrealized_gain_loss_percentage = (
+        (asset.unrealized_gain_loss / asset.total_cost * 100) if asset.total_cost > 0 else 0
+    )
+    asset.last_price_update = when
+
+
+def refresh_stale_prices(db: Session, portfolios: List[Portfolio], max_age: timedelta = PRICE_MAX_AGE) -> None:
+    """
+    Re-price holdings whose stored price is older than max_age, so the dashboard,
+    portfolios and reports show today's values without a manual refresh.
+    Quotes are fetched in parallel (and cached by the market data service).
+    Sample fallback prices and quote errors are ignored: the stored price stays.
+    """
+    now = datetime.now(timezone.utc)
+    stale = [
+        asset
+        for portfolio in portfolios
+        for asset in portfolio.assets
+        if (_as_utc(asset.last_price_update) or datetime.min.replace(tzinfo=timezone.utc)) < now - max_age
+    ]
+    if not stale:
+        return
+
+    def quote(symbol: str):
+        try:
+            return symbol, market_data_service.get_current_price(symbol)
+        except Exception:
+            return symbol, None
+
+    symbols = sorted({asset.symbol for asset in stale})
+    with ThreadPoolExecutor(max_workers=min(8, len(symbols))) as pool:
+        quotes = dict(pool.map(quote, symbols))
+
+    touched = set()
+    for asset in stale:
+        data = quotes.get(asset.symbol)
+        if data and data.get("current_price") and not data.get("is_mock"):
+            _apply_price(asset, data["current_price"], now)
+            touched.add(asset.portfolio_id)
+
+    if touched:
+        db.commit()
+        for portfolio in portfolios:
+            if portfolio.id in touched:
+                recalculate_portfolio(db, portfolio)
 
 
 # ========================================

@@ -22,16 +22,16 @@
 
 | Email | Password |
 |---|---|
-| `demo@inviai.app` | `Demo@2026` |
+| `demo@enviai.app` | `Demo@2026` |
 
 Two portfolios: **Long Term Wealth** (Reliance, TCS, HDFC Bank, Infosys, ITC) and **Growth Picks** (Bajaj Finance, Titan, Bharti Airtel, Tata Motors).
 
 ## Suggested click path (~5 min)
 
-1. **Login** with the demo account → **Dashboard**: live NIFTY 50 / SENSEX / NIFTY Bank / NIFTY IT, net worth, best performer, value chart, allocation donut, watchlist.
-2. **Portfolios** → *Create Portfolio* ("Retirement") → *Add Stock* → search `SBIN` → 20 shares @ ₹780 → value, weight and return calculate instantly → *Refresh Prices*.
+1. **Login** with the demo account → **Dashboard**: live NIFTY 50 / SENSEX / NIFTY Bank / NIFTY IT, net worth, best performer, value chart, allocation donut, watchlist. Use the header search to add a stock to the watchlist.
+2. **Portfolios** → *Create Portfolio* ("Retirement") → *Add Stock* → search `SBIN` → 20 shares @ ₹780 → value, weight and return calculate instantly → *Optimize* on Growth Picks (Moderate) for suggested weights and buy/sell counts. Prices re-price automatically when they are more than 5 minutes old.
 3. **Assets**: every holding across portfolios.
-4. **Analytics**: risk metrics and sector allocation.
+4. **Analytics**: real returns (1 day to 1 year), volatility, Sharpe ratio, beta vs NIFTY 50, max drawdown and 95% VaR from one year of daily prices, plus sector allocation and health checks. The first load takes ~15 s while it fetches the price history; after that it is cached for 30 minutes.
 5. **NSE/BSE Trends**: top gainers / losers / most active.
 6. **Settings** → Investor Profile → choose *Aggressive*, horizon *5+ years*, ₹2,00,000 → *Save*.
 7. **AI Advisor** (chat bubble, bottom-right of Dashboard): ask *"I have 2 lakh for 5 years, how should I invest?"* or *"Which tax saving options do I have?"*
@@ -55,4 +55,5 @@ Two portfolios: **Long Term Wealth** (Reliance, TCS, HDFC Bank, Infosys, ITC) an
 - AI investment advisor (Google Gemini) personalised with the investor profile, with an offline fallback.
 - Read-only by design: Envi AI never places trades.
 - Security: bcrypt password hashing, rate-limited login, database migrations with Alembic.
-- Next steps: price history from stored snapshots, rebalancing suggestions, broker import.
+- Portfolio optimizer: Markowitz mean-variance (SciPy) per risk profile, compared with the current and equal-weight mixes.
+- Next steps: scored risk questionnaire, goal tracking, saved target weights with drift alerts, transactions screen, real value-history chart on the dashboard.

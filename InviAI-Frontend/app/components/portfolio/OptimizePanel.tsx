@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { X, Sparkles, Loader2 } from 'lucide-react';
 import { Portfolio } from '@/app/lib/mockData';
 import { optimizePortfolio, OptimizationResult, RiskProfile } from '@/app/lib/api';
+import { readInvestorProfileRaw } from '@/app/lib/investorProfile';
 
 const PROFILES: { value: RiskProfile; label: string; hint: string }[] = [
   { value: 'conservative', label: 'Conservative', hint: 'Lowest volatility' },
@@ -13,7 +14,7 @@ const PROFILES: { value: RiskProfile; label: string; hint: string }[] = [
 
 function savedRisk(): RiskProfile {
   try {
-    const raw = localStorage.getItem('inviai_investor_profile');
+    const raw = readInvestorProfileRaw();
     const r = raw ? JSON.parse(raw)?.risk_tolerance : null;
     if (r === 'conservative' || r === 'moderate' || r === 'aggressive') return r;
   } catch {

@@ -21,7 +21,6 @@ export default function LoginPage() {
 
     try {
       const response = await apiLogin({ email, password });
-      console.log('Login successful, user:', response.user);
       login(response.access_token || 'auth_token');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed. Please try again.');
@@ -117,25 +116,6 @@ export default function LoginPage() {
                   )}
                 </button>
               </div>
-            </div>
-
-            {/* Remember Me & Forgot Password */}
-            <div className="flex items-center justify-between">
-              <label className="flex items-center">
-                <input
-                  type="checkbox"
-                  className="w-4 h-4 border-gray-300 rounded text-blue-600 focus:ring-blue-500"
-                />
-                <span className="ml-2 text-sm text-gray-600 dark:text-gray-400">
-                  Remember me
-                </span>
-              </label>
-              <a
-                href="#"
-                className="text-sm font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400"
-              >
-                Forgot password?
-              </a>
             </div>
 
             {/* Submit Button */}

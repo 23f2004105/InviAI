@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 # Get database URL from environment variable
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql://inviai_user:password@localhost:5432/inviai_db"
+    "postgresql://enviai_user:password@localhost:5432/enviai_db"
 )
 
 # SQLAlchemy requires 'postgresql://' not 'postgres://'

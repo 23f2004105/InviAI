@@ -266,19 +266,14 @@ const MOCK_STOCK_PRICES: Record<string, StockQuote> = {
 
 export async function fetchMarketIndices(): Promise<MarketIndex[]> {
   try {
-    console.log('Fetching indices from:', `${API_BASE_URL}/api/market/indices`);
     const response = await fetch(`${API_BASE_URL}/api/market/indices`);
-    console.log('Response status:', response.status);
     if (response.ok) {
       const data: BackendMarketIndex[] = await response.json();
-      console.log('Received data:', data);
       if (Array.isArray(data) && data.length > 0) {
         const converted = data.map(convertIndex);
-        console.log('Converted data:', converted);
         return converted;
       }
     }
-    console.log('Falling back to mock data');
     return MOCK_INDICES;
   } catch (error) {
     console.error('Error fetching indices:', error);

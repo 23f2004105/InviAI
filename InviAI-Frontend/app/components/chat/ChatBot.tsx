@@ -2,6 +2,8 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { X, Send, Bot, User, Loader2, MessageCircle } from 'lucide-react';
+import { FormattedText } from './FormattedText';
+import { readInvestorProfileRaw } from '@/app/lib/investorProfile';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -61,7 +63,6 @@ export const ChatBot: React.FC<ChatBotProps> = ({ isOpen, onClose }) => {
         return;
       }
 
-      console.log('Sending message to AI:', input);
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/ai/chat`, {
         method: 'POST',
         headers: {
@@ -76,7 +77,7 @@ export const ChatBot: React.FC<ChatBotProps> = ({ isOpen, onClose }) => {
           // Investor profile saved on the Settings page personalises the advice
           context: (() => {
             try {
-              return JSON.parse(localStorage.getItem('inviai_investor_profile') || '{}');
+              return JSON.parse(readInvestorProfileRaw() || '{}');
             } catch {
               return {};
             }
@@ -84,7 +85,6 @@ export const ChatBot: React.FC<ChatBotProps> = ({ isOpen, onClose }) => {
         }),
       });
 
-      console.log('Response status:', response.status);
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({ detail: 'Unknown error' }));
@@ -93,7 +93,6 @@ export const ChatBot: React.FC<ChatBotProps> = ({ isOpen, onClose }) => {
       }
 
       const data = await response.json();
-      console.log('AI Response received:', data);
 
       const assistantMessage: Message = {
         role: 'assistant',
@@ -179,7 +178,11 @@ export const ChatBot: React.FC<ChatBotProps> = ({ isOpen, onClose }) => {
                     : 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white'
                 }`}
               >
-                <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                {message.role === 'assistant' ? (
+                  <FormattedText text={message.content} />
+                ) : (
+                  <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                )}
               </div>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                 {message.timestamp.toLocaleTimeString([], {

@@ -15,7 +15,7 @@ import sys
 import requests
 
 API = os.getenv("ENVIAI_API_URL", "http://localhost:8000").rstrip("/")
-DEMO_EMAIL = "demo@inviai.app"
+DEMO_EMAIL = "demo@enviai.app"
 DEMO_PASSWORD = "Demo@2026"
 DEMO_NAME = "Aarav Mehta"
 

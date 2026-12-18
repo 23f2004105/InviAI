@@ -74,7 +74,6 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
       
       // Listen for auth changes to refetch user data
       const handleAuthChange = () => {
-        console.log('Auth changed, refetching user data...');
         initializeData();
       };
       

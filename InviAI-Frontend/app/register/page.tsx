@@ -44,7 +44,6 @@ export default function RegisterPage() {
 
     try {
       const response = await apiRegister({ email, password, full_name: fullName });
-      console.log('Registration successful, user:', response.user);
       login(response.access_token || 'auth_token');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Registration failed. Please try again.');
@@ -194,14 +193,7 @@ export default function RegisterPage() {
                 className="w-4 h-4 mt-0.5 border-gray-300 rounded text-blue-600 focus:ring-blue-500"
               />
               <label htmlFor="terms" className="ml-2 text-sm text-gray-600 dark:text-gray-400">
-                I agree to the{' '}
-                <a href="#" className="text-blue-600 hover:text-blue-500 dark:text-blue-400">
-                  Terms of Service
-                </a>{' '}
-                and{' '}
-                <a href="#" className="text-blue-600 hover:text-blue-500 dark:text-blue-400">
-                  Privacy Policy
-                </a>
+                I understand Envi AI is for tracking and education only: it never places trades, and its suggestions are not financial advice
               </label>
             </div>
 

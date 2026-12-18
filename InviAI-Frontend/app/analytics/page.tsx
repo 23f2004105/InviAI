@@ -1,180 +1,151 @@
-// Analytics Page - Portfolio analytics, risk metrics, and performance insights
+// Analytics Page - real performance, risk and allocation metrics for the user's holdings
 'use client';
 
-import React from 'react';
-import { useUser } from '@/app/contexts/UserContext';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/app/components/ui/Card';
-import { PortfolioValueChart } from '@/app/components/dashboard/PortfolioValueChart';
-import { 
-  TrendingUp, 
-  TrendingDown, 
-  Shield, 
-  Target, 
-  PieChart, 
-  BarChart3,
+import { getAnalytics, PortfolioAnalytics } from '@/app/lib/api';
+import {
+  Shield,
+  Target,
+  PieChart,
   AlertTriangle,
   CheckCircle,
   ArrowUpRight,
-  ArrowDownRight
+  ArrowDownRight,
+  RefreshCw,
+  Info,
 } from 'lucide-react';
 
-// Sector allocation data
-const SECTOR_ALLOCATION = [
-  { name: 'Information Technology', percentage: 28.5, value: 285000, change: 2.4 },
-  { name: 'Financial Services', percentage: 24.2, value: 242000, change: -0.8 },
-  { name: 'Consumer Goods', percentage: 15.8, value: 158000, change: 1.2 },
-  { name: 'Energy', percentage: 12.4, value: 124000, change: 3.5 },
-  { name: 'Healthcare', percentage: 10.6, value: 106000, change: -1.5 },
-  { name: 'Infrastructure', percentage: 8.5, value: 85000, change: 0.9 },
-];
+const SECTOR_COLORS = ['bg-blue-500', 'bg-green-500', 'bg-yellow-500', 'bg-purple-500', 'bg-pink-500', 'bg-indigo-500', 'bg-teal-500', 'bg-orange-500'];
 
-// Risk metrics
-const RISK_METRICS = {
-  portfolioBeta: 1.12,
-  sharpeRatio: 1.45,
-  volatility: 18.5,
-  maxDrawdown: -12.4,
-  valueAtRisk: 5.2,
+const formatINR = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
+
+const ReturnCard: React.FC<{ label: string; value: number | null | undefined; hint?: string }> = ({ label, value, hint }) => {
+  const known = value !== null && value !== undefined;
+  const up = known && value >= 0;
+  return (
+    <Card>
+      <CardContent className="pt-4 pb-4">
+        <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1" title={hint}>{label}</p>
+        {known ? (
+          <div className="flex items-center gap-1">
+            <span className={`text-lg font-bold ${up ? 'text-green-600' : 'text-red-600'}`}>
+              {up ? '+' : ''}{value.toFixed(2)}%
+            </span>
+            {up ? <ArrowUpRight className="w-4 h-4 text-green-600" /> : <ArrowDownRight className="w-4 h-4 text-red-600" />}
+          </div>
+        ) : (
+          <span className="text-lg font-bold text-gray-400">—</span>
+        )}
+      </CardContent>
+    </Card>
+  );
 };
 
-// Performance metrics
-const PERFORMANCE_METRICS = {
-  totalReturn: 24.5,
-  annualizedReturn: 18.2,
-  dailyReturn: 0.65,
-  weeklyReturn: 2.8,
-  monthlyReturn: 4.2,
-  ytdReturn: 15.8,
-};
+const MetricRow: React.FC<{ name: string; sub: string; value: string; note?: string; noteClass?: string; valueClass?: string }> = ({
+  name, sub, value, note, noteClass = 'text-gray-500', valueClass = 'text-gray-900 dark:text-white',
+}) => (
+  <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+    <div>
+      <p className="font-medium text-gray-900 dark:text-white">{name}</p>
+      <p className="text-sm text-gray-500 dark:text-gray-400">{sub}</p>
+    </div>
+    <div className="text-right">
+      <span className={`text-xl font-bold ${valueClass}`}>{value}</span>
+      {note && <p className={`text-xs ${noteClass}`}>{note}</p>}
+    </div>
+  </div>
+);
 
 export default function AnalyticsPage() {
-  const { portfolios, isLoading } = useUser();
+  const [data, setData] = useState<PortfolioAnalytics | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  if (isLoading) {
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setData(await getAnalytics());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load analytics.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  if (loading) {
     return (
       <div className="flex items-center justify-center h-screen">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600 dark:text-gray-400">Loading analytics...</p>
+          <p className="text-gray-600 dark:text-gray-400">Analysing one year of price history...</p>
         </div>
       </div>
     );
   }
 
-  const totalValue = portfolios.reduce((sum, p) => sum + p.totalValue, 0);
+  const header = (
+    <div className="flex items-start justify-between gap-4">
+      <div>
+        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Portfolio Analytics</h1>
+        <p className="text-gray-600 dark:text-gray-400 mt-1">
+          Performance, risk and allocation of your current holdings, from one year of daily NSE prices
+        </p>
+      </div>
+      <button
+        onClick={load}
+        className="px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center gap-2"
+      >
+        <RefreshCw className="w-4 h-4" /> Refresh
+      </button>
+    </div>
+  );
+
+  if (error || !data) {
+    return (
+      <div className="space-y-6">
+        {header}
+        <Card><CardContent className="py-10 text-center text-gray-600 dark:text-gray-400">{error}</CardContent></Card>
+      </div>
+    );
+  }
+
+  if (data.holdings_count === 0) {
+    return (
+      <div className="space-y-6">
+        {header}
+        <Card><CardContent className="py-10 text-center text-gray-600 dark:text-gray-400">
+          Add stocks to a portfolio to see analytics.
+        </CardContent></Card>
+      </div>
+    );
+  }
+
+  const { returns, risk } = data;
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-          Portfolio Analytics
-        </h1>
-        <p className="text-gray-600 dark:text-gray-400 mt-1">
-          Detailed performance metrics, risk analysis, and insights
-        </p>
-      </div>
+      {header}
 
-      {/* Performance Overview */}
+      {data.is_sample_data && (
+        <div className="flex items-center gap-2 p-3 rounded-lg bg-yellow-50 dark:bg-yellow-900/20 text-sm text-yellow-800 dark:text-yellow-300">
+          <Info className="w-4 h-4" /> Yahoo Finance was unreachable for some stocks, so part of this uses sample prices.
+        </div>
+      )}
+
+      {/* Returns */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        <Card>
-          <CardContent className="pt-4 pb-4">
-            <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Daily</p>
-            <div className="flex items-center gap-1">
-              <span className={`text-lg font-bold ${PERFORMANCE_METRICS.dailyReturn >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                {PERFORMANCE_METRICS.dailyReturn >= 0 ? '+' : ''}{PERFORMANCE_METRICS.dailyReturn}%
-              </span>
-              {PERFORMANCE_METRICS.dailyReturn >= 0 ? (
-                <ArrowUpRight className="w-4 h-4 text-green-600" />
-              ) : (
-                <ArrowDownRight className="w-4 h-4 text-red-600" />
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="pt-4 pb-4">
-            <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Weekly</p>
-            <div className="flex items-center gap-1">
-              <span className={`text-lg font-bold ${PERFORMANCE_METRICS.weeklyReturn >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                {PERFORMANCE_METRICS.weeklyReturn >= 0 ? '+' : ''}{PERFORMANCE_METRICS.weeklyReturn}%
-              </span>
-              {PERFORMANCE_METRICS.weeklyReturn >= 0 ? (
-                <ArrowUpRight className="w-4 h-4 text-green-600" />
-              ) : (
-                <ArrowDownRight className="w-4 h-4 text-red-600" />
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="pt-4 pb-4">
-            <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Monthly</p>
-            <div className="flex items-center gap-1">
-              <span className={`text-lg font-bold ${PERFORMANCE_METRICS.monthlyReturn >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                {PERFORMANCE_METRICS.monthlyReturn >= 0 ? '+' : ''}{PERFORMANCE_METRICS.monthlyReturn}%
-              </span>
-              {PERFORMANCE_METRICS.monthlyReturn >= 0 ? (
-                <ArrowUpRight className="w-4 h-4 text-green-600" />
-              ) : (
-                <ArrowDownRight className="w-4 h-4 text-red-600" />
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="pt-4 pb-4">
-            <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">YTD</p>
-            <div className="flex items-center gap-1">
-              <span className={`text-lg font-bold ${PERFORMANCE_METRICS.ytdReturn >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                {PERFORMANCE_METRICS.ytdReturn >= 0 ? '+' : ''}{PERFORMANCE_METRICS.ytdReturn}%
-              </span>
-              {PERFORMANCE_METRICS.ytdReturn >= 0 ? (
-                <ArrowUpRight className="w-4 h-4 text-green-600" />
-              ) : (
-                <ArrowDownRight className="w-4 h-4 text-red-600" />
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="pt-4 pb-4">
-            <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Total Return</p>
-            <div className="flex items-center gap-1">
-              <span className={`text-lg font-bold ${PERFORMANCE_METRICS.totalReturn >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                {PERFORMANCE_METRICS.totalReturn >= 0 ? '+' : ''}{PERFORMANCE_METRICS.totalReturn}%
-              </span>
-              {PERFORMANCE_METRICS.totalReturn >= 0 ? (
-                <ArrowUpRight className="w-4 h-4 text-green-600" />
-              ) : (
-                <ArrowDownRight className="w-4 h-4 text-red-600" />
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="pt-4 pb-4">
-            <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Annualized</p>
-            <div className="flex items-center gap-1">
-              <span className={`text-lg font-bold ${PERFORMANCE_METRICS.annualizedReturn >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                {PERFORMANCE_METRICS.annualizedReturn >= 0 ? '+' : ''}{PERFORMANCE_METRICS.annualizedReturn}%
-              </span>
-              {PERFORMANCE_METRICS.annualizedReturn >= 0 ? (
-                <ArrowUpRight className="w-4 h-4 text-green-600" />
-              ) : (
-                <ArrowDownRight className="w-4 h-4 text-red-600" />
-              )}
-            </div>
-          </CardContent>
-        </Card>
+        <ReturnCard label="Total return" value={data.total_return} hint="Current value against what you paid" />
+        <ReturnCard label="1 day" value={returns?.daily} />
+        <ReturnCard label="1 week" value={returns?.weekly} />
+        <ReturnCard label="1 month" value={returns?.monthly} />
+        <ReturnCard label="Year to date" value={returns?.ytd} />
+        <ReturnCard label="1 year" value={returns?.one_year} />
       </div>
 
-      {/* Risk Metrics & Sector Allocation */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Risk Metrics */}
         <Card>
@@ -185,84 +156,42 @@ export default function AnalyticsPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
-              {/* Portfolio Beta */}
-              <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                <div>
-                  <p className="font-medium text-gray-900 dark:text-white">Portfolio Beta</p>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">Market sensitivity</p>
-                </div>
-                <div className="text-right">
-                  <span className="text-xl font-bold text-gray-900 dark:text-white">
-                    {RISK_METRICS.portfolioBeta}
-                  </span>
-                  <p className={`text-xs ${RISK_METRICS.portfolioBeta > 1 ? 'text-yellow-600' : 'text-green-600'}`}>
-                    {RISK_METRICS.portfolioBeta > 1 ? 'Higher than market' : 'Lower than market'}
-                  </p>
-                </div>
+            {risk ? (
+              <div className="space-y-4">
+                <MetricRow
+                  name="Beta vs NIFTY 50" sub="Sensitivity to the market"
+                  value={risk.beta !== null ? risk.beta.toFixed(2) : '—'}
+                  note={risk.beta === null ? undefined : Math.abs(risk.beta - 1) < 0.05 ? 'Moves in line with the market' : risk.beta > 1 ? 'Moves more than the market' : 'Moves less than the market'}
+                  noteClass={risk.beta !== null && risk.beta >= 1.05 ? 'text-yellow-600' : 'text-green-600'}
+                />
+                <MetricRow
+                  name="Sharpe ratio" sub="Return per unit of risk (risk-free 6.5%)"
+                  value={risk.sharpe_ratio !== null ? risk.sharpe_ratio.toFixed(2) : '—'}
+                  note={risk.sharpe_ratio === null ? undefined : risk.sharpe_ratio >= 1 ? 'Good' : risk.sharpe_ratio >= 0 ? 'Below 1' : 'Below the risk-free rate'}
+                  noteClass={risk.sharpe_ratio !== null && risk.sharpe_ratio >= 1 ? 'text-green-600' : 'text-yellow-600'}
+                />
+                <MetricRow
+                  name="Volatility" sub="Annualised standard deviation"
+                  value={`${risk.volatility.toFixed(1)}%`}
+                  note={risk.volatility < 15 ? 'Low' : risk.volatility <= 25 ? 'Moderate' : 'High'}
+                  noteClass={risk.volatility > 25 ? 'text-red-600' : 'text-green-600'}
+                />
+                <MetricRow
+                  name="Max drawdown" sub="Largest fall from a peak this year"
+                  value={`${risk.max_drawdown.toFixed(1)}%`} valueClass="text-red-600"
+                />
+                <MetricRow
+                  name="Value at Risk (95%)" sub="A bad day: loss exceeded on 1 day in 20"
+                  value={`${risk.value_at_risk.toFixed(2)}%`}
+                  note={formatINR(risk.value_at_risk_amount)}
+                />
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  Based on {data.history_days} trading days. Annualised return {returns?.annualized.toFixed(1)}%.
+                </p>
               </div>
-
-              {/* Sharpe Ratio */}
-              <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                <div>
-                  <p className="font-medium text-gray-900 dark:text-white">Sharpe Ratio</p>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">Risk-adjusted return</p>
-                </div>
-                <div className="text-right">
-                  <span className="text-xl font-bold text-gray-900 dark:text-white">
-                    {RISK_METRICS.sharpeRatio}
-                  </span>
-                  <p className={`text-xs ${RISK_METRICS.sharpeRatio > 1 ? 'text-green-600' : 'text-yellow-600'}`}>
-                    {RISK_METRICS.sharpeRatio > 1 ? 'Good' : 'Below average'}
-                  </p>
-                </div>
-              </div>
-
-              {/* Volatility */}
-              <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                <div>
-                  <p className="font-medium text-gray-900 dark:text-white">Volatility</p>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">Annualized std dev</p>
-                </div>
-                <div className="text-right">
-                  <span className="text-xl font-bold text-gray-900 dark:text-white">
-                    {RISK_METRICS.volatility}%
-                  </span>
-                  <p className={`text-xs ${RISK_METRICS.volatility > 20 ? 'text-red-600' : 'text-green-600'}`}>
-                    {RISK_METRICS.volatility > 20 ? 'High' : 'Moderate'}
-                  </p>
-                </div>
-              </div>
-
-              {/* Max Drawdown */}
-              <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                <div>
-                  <p className="font-medium text-gray-900 dark:text-white">Max Drawdown</p>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">Largest peak-to-trough decline</p>
-                </div>
-                <div className="text-right">
-                  <span className="text-xl font-bold text-red-600">
-                    {RISK_METRICS.maxDrawdown}%
-                  </span>
-                </div>
-              </div>
-
-              {/* VaR */}
-              <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                <div>
-                  <p className="font-medium text-gray-900 dark:text-white">Value at Risk (95%)</p>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">Daily potential loss</p>
-                </div>
-                <div className="text-right">
-                  <span className="text-xl font-bold text-gray-900 dark:text-white">
-                    {RISK_METRICS.valueAtRisk}%
-                  </span>
-                  <p className="text-xs text-gray-500">
-                    ₹{((totalValue * RISK_METRICS.valueAtRisk) / 100).toLocaleString('en-IN')}
-                  </p>
-                </div>
-              </div>
-            </div>
+            ) : (
+              <p className="text-sm text-gray-500 dark:text-gray-400">Not enough price history yet to measure risk.</p>
+            )}
           </CardContent>
         </Card>
 
@@ -276,34 +205,22 @@ export default function AnalyticsPage() {
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              {SECTOR_ALLOCATION.map((sector, index) => {
-                const colors = ['bg-blue-500', 'bg-green-500', 'bg-yellow-500', 'bg-purple-500', 'bg-pink-500', 'bg-indigo-500'];
-                const color = colors[index % colors.length];
-                const isPositive = sector.change >= 0;
-                
+              {data.sectors.map((sector, index) => {
+                const color = SECTOR_COLORS[index % SECTOR_COLORS.length];
                 return (
                   <div key={sector.name} className="space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <div className={`w-3 h-3 rounded-full ${color}`}></div>
-                        <span className="text-sm font-medium text-gray-900 dark:text-white">
-                          {sector.name}
-                        </span>
+                        <span className="text-sm font-medium text-gray-900 dark:text-white">{sector.name}</span>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className={`text-xs ${isPositive ? 'text-green-600' : 'text-red-600'}`}>
-                          {isPositive ? '+' : ''}{sector.change}%
-                        </span>
-                        <span className="text-sm font-medium text-gray-900 dark:text-white">
-                          {sector.percentage}%
-                        </span>
+                        <span className="text-xs text-gray-500 dark:text-gray-400">{formatINR(sector.value)}</span>
+                        <span className="text-sm font-medium text-gray-900 dark:text-white">{sector.percentage.toFixed(1)}%</span>
                       </div>
                     </div>
                     <div className="h-2 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
-                      <div 
-                        className={`h-full ${color} rounded-full transition-all duration-500`} 
-                        style={{ width: `${sector.percentage}%` }}
-                      ></div>
+                      <div className={`h-full ${color} rounded-full transition-all duration-500`} style={{ width: `${sector.percentage}%` }}></div>
                     </div>
                   </div>
                 );
@@ -313,7 +230,7 @@ export default function AnalyticsPage() {
         </Card>
       </div>
 
-      {/* Portfolio Health Score */}
+      {/* Health checks */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -323,49 +240,27 @@ export default function AnalyticsPage() {
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Diversification */}
-            <div className="p-4 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
-              <div className="flex items-center gap-2 mb-2">
-                <CheckCircle className="w-5 h-5 text-green-600" />
-                <span className="font-medium text-green-800 dark:text-green-400">Good Diversification</span>
-              </div>
-              <p className="text-sm text-green-700 dark:text-green-300">
-                Portfolio is well-diversified across 6 sectors
-              </p>
-            </div>
-
-            {/* Concentration Risk */}
-            <div className="p-4 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border border-yellow-200 dark:border-yellow-800">
-              <div className="flex items-center gap-2 mb-2">
-                <AlertTriangle className="w-5 h-5 text-yellow-600" />
-                <span className="font-medium text-yellow-800 dark:text-yellow-400">Concentration Alert</span>
-              </div>
-              <p className="text-sm text-yellow-700 dark:text-yellow-300">
-                IT sector is 28.5% of portfolio (above 25% threshold)
-              </p>
-            </div>
-
-            {/* Rebalancing */}
-            <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
-              <div className="flex items-center gap-2 mb-2">
-                <BarChart3 className="w-5 h-5 text-blue-600" />
-                <span className="font-medium text-blue-800 dark:text-blue-400">Rebalancing Needed</span>
-              </div>
-              <p className="text-sm text-blue-700 dark:text-blue-300">
-                Consider rebalancing within next 30 days
-              </p>
-            </div>
-
-            {/* Overall Score */}
-            <div className="p-4 bg-purple-50 dark:bg-purple-900/20 rounded-lg border border-purple-200 dark:border-purple-800">
-              <div className="flex items-center gap-2 mb-2">
-                <Target className="w-5 h-5 text-purple-600" />
-                <span className="font-medium text-purple-800 dark:text-purple-400">Health Score</span>
-              </div>
-              <p className="text-2xl font-bold text-purple-700 dark:text-purple-300">
-                78/100
-              </p>
-            </div>
+            {data.checks.map((check) => {
+              const good = check.status === 'good';
+              return (
+                <div
+                  key={check.title}
+                  className={`p-4 rounded-lg border ${good
+                    ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800'
+                    : 'bg-yellow-50 dark:bg-yellow-900/20 border-yellow-200 dark:border-yellow-800'}`}
+                >
+                  <div className="flex items-center gap-2 mb-2">
+                    {good ? <CheckCircle className="w-5 h-5 text-green-600" /> : <AlertTriangle className="w-5 h-5 text-yellow-600" />}
+                    <span className={`font-medium ${good ? 'text-green-800 dark:text-green-400' : 'text-yellow-800 dark:text-yellow-400'}`}>
+                      {check.title}
+                    </span>
+                  </div>
+                  <p className={`text-sm ${good ? 'text-green-700 dark:text-green-300' : 'text-yellow-700 dark:text-yellow-300'}`}>
+                    {check.message}
+                  </p>
+                </div>
+              );
+            })}
           </div>
         </CardContent>
       </Card>

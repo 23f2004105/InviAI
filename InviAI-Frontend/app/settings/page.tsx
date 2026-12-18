@@ -7,9 +7,9 @@ import { useAuth } from '@/app/contexts/AuthContext';
 import { Card, CardHeader, CardTitle, CardContent } from '@/app/components/ui/Card';
 import { Button } from '@/app/components/ui/Button';
 import { User, Target, Moon, LogOut, Check } from 'lucide-react';
+import { INVESTOR_PROFILE_KEY, readInvestorProfileRaw } from '@/app/lib/investorProfile';
 
 // Read by ChatBot.tsx to give the AI advisor context
-const INVESTOR_PROFILE_KEY = 'inviai_investor_profile';
 
 interface InvestorProfile {
   risk_tolerance: 'conservative' | 'moderate' | 'aggressive';
@@ -32,7 +32,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     try {
-      const stored = localStorage.getItem(INVESTOR_PROFILE_KEY);
+      const stored = readInvestorProfileRaw();
       if (stored) setProfile({ ...defaultProfile, ...JSON.parse(stored) });
     } catch {
       // Ignore unreadable storage; defaults are fine

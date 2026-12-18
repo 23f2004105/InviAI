@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from app.database import get_db
 from app.models import LocalUser, Portfolio
 from app.routers.auth_local import get_current_user
+from app.routers.assets import refresh_stale_prices
 
 router = APIRouter()
 
@@ -58,14 +59,17 @@ class PortfolioResponse(BaseModel):
 # ========================================
 
 @router.get("/", response_model=List[PortfolioResponse])
-async def list_portfolios(
+def list_portfolios(
     db: Session = Depends(get_db),
     current_user: LocalUser = Depends(get_current_user)
 ):
     """
-    Get all portfolios for the current user
+    Get all portfolios for the current user, re-pricing holdings whose
+    stored price is more than a few minutes old.
+    (Plain def: FastAPI runs it in a worker thread, so quote fetches don't block the server.)
     """
     portfolios = db.query(Portfolio).filter(Portfolio.user_id == current_user.id).all()
+    refresh_stale_prices(db, portfolios)
     return portfolios
 
 

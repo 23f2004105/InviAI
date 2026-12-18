@@ -16,6 +16,17 @@ const DEFAULT_WATCHLIST = [
   'ICICIBANK.NS',
 ];
 
+const WATCHLIST_EVENT = 'watchlist-changed';
+
+/** Add a symbol to the saved watchlist (used by the navbar search too). */
+export const addToWatchlist = (symbol: string) => {
+  const saved: string[] = JSON.parse(localStorage.getItem('watchlist') || JSON.stringify(DEFAULT_WATCHLIST));
+  if (!saved.includes(symbol)) {
+    localStorage.setItem('watchlist', JSON.stringify([...saved, symbol]));
+  }
+  window.dispatchEvent(new Event(WATCHLIST_EVENT));
+};
+
 export const Watchlist: React.FC = () => {
   const [watchlistSymbols, setWatchlistSymbols] = useState<string[]>([]);
   const [stocks, setStocks] = useState<StockQuote[]>([]);
@@ -23,15 +34,20 @@ export const Watchlist: React.FC = () => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
 
-  // Load watchlist from localStorage
+  // Load watchlist from localStorage, and reload when the navbar search adds a stock
   useEffect(() => {
-    const saved = localStorage.getItem('watchlist');
-    if (saved) {
-      setWatchlistSymbols(JSON.parse(saved));
-    } else {
-      setWatchlistSymbols(DEFAULT_WATCHLIST);
-      localStorage.setItem('watchlist', JSON.stringify(DEFAULT_WATCHLIST));
-    }
+    const load = () => {
+      const saved = localStorage.getItem('watchlist');
+      if (saved) {
+        setWatchlistSymbols(JSON.parse(saved));
+      } else {
+        setWatchlistSymbols(DEFAULT_WATCHLIST);
+        localStorage.setItem('watchlist', JSON.stringify(DEFAULT_WATCHLIST));
+      }
+    };
+    load();
+    window.addEventListener(WATCHLIST_EVENT, load);
+    return () => window.removeEventListener(WATCHLIST_EVENT, load);
   }, []);
 
   // Fetch stock data sequentially to avoid overwhelming the API

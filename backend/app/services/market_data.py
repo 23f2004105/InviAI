@@ -79,6 +79,7 @@ class MarketDataService:
     
     # Seconds a fetched quote is reused before hitting the provider again
     CACHE_TTL = 120
+    HISTORY_TTL = 1800  # daily price history changes at most once a day
     
     def __init__(self):
         """Initialize market data service"""
@@ -179,12 +180,12 @@ class MarketDataService:
         
         return prices
     
-    def _cached(self, key: str, fetch):
+    def _cached(self, key: str, fetch, ttl: Optional[float] = None):
         """Return a cached result for key, calling fetch() when missing or stale."""
         now = time.time()
         with self._cache_lock:
             hit = self._cache.get(key)
-            if hit and now - hit[0] < self.CACHE_TTL:
+            if hit and now - hit[0] < (ttl or self.CACHE_TTL):
                 return hit[1]
         value = fetch()
         if value:
@@ -298,20 +299,32 @@ class MarketDataService:
         
         return None
     
+    def _fetch_yahoo_history(self, symbol: str, period: str, interval: str) -> Optional[List[Dict]]:
+        if not (YFINANCE_AVAILABLE and yf and pd):
+            return None
+        try:
+            df = yf.Ticker(symbol).history(period=period, interval=interval)
+            if not df.empty:
+                return df.reset_index().to_dict('records')
+        except Exception as e:
+            logger.warning(f"Yahoo Finance history failed for {symbol}: {e}")
+        return None
+
     def get_stock_history(self, symbol: str, period: str = "1mo", interval: str = "1d") -> List[Dict]:
-        """Get historical data with fallback to mock. Returns list of dicts."""
-        
-        # Try Yahoo Finance only if available
-        if YFINANCE_AVAILABLE and yf and pd:
-            try:
-                ticker = yf.Ticker(symbol)
-                df = ticker.history(period=period, interval=interval)
-                if not df.empty:
-                    # Convert DataFrame to list of dicts
-                    return df.reset_index().to_dict('records')
-            except Exception as e:
-                logger.warning(f"Yahoo Finance history failed for {symbol}: {e}")
-        
+        """
+        Get historical data with fallback to mock. Returns list of dicts.
+        Real Yahoo results are cached (daily bars for HISTORY_TTL, intraday for CACHE_TTL);
+        mock fallbacks are never cached, so Yahoo is retried on the next call.
+        """
+        ttl = self.HISTORY_TTL if interval in ("1d", "1wk", "1mo") else self.CACHE_TTL
+        history = self._cached(
+            f"history:{symbol}:{period}:{interval}",
+            lambda: self._fetch_yahoo_history(symbol, period, interval),
+            ttl,
+        )
+        if history:
+            return history
+
         # Fallback to mock
         days_map = {"1d": 1, "5d": 5, "1mo": 30, "3mo": 90, "6mo": 180, "1y": 365}
         days = days_map.get(period, 30)
