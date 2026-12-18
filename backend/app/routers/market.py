@@ -66,6 +66,7 @@ class MarketIndex(BaseModel):
     high: Optional[float] = None
     low: Optional[float] = None
     last_updated: datetime
+    is_mock: bool = False   # True when Yahoo was unreachable and sample values were used
 
 
 class MarketOverview(BaseModel):
@@ -190,9 +191,9 @@ async def search_stocks(
     exchange: Optional[str] = Query(default=None, description="Filter by exchange: NSE, BSE")
 ):
     """
-    Search for stocks by name or symbol
+    Search every NSE/BSE stock by name or symbol (Yahoo Finance), plus the
+    built-in list below, which also keeps search working when Yahoo is down.
     """
-    # Popular Indian stocks for quick search
     indian_stocks = [
         {"symbol": "RELIANCE.NS", "name": "Reliance Industries Limited", "exchange": "NSE", "type": "stock"},
         {"symbol": "TCS.NS", "name": "Tata Consultancy Services Limited", "exchange": "NSE", "type": "stock"},
@@ -215,21 +216,24 @@ async def search_stocks(
         {"symbol": "TITAN.NS", "name": "Titan Company Limited", "exchange": "NSE", "type": "stock"},
         {"symbol": "BAJFINANCE.NS", "name": "Bajaj Finance Limited", "exchange": "NSE", "type": "stock"},
         {"symbol": "NESTLEIND.NS", "name": "Nestle India Limited", "exchange": "NSE", "type": "stock"},
+        # Yahoo only knows the new name, so keep the old one searchable
+        {"symbol": "ETERNAL.NS", "name": "Eternal Limited (formerly Zomato)", "exchange": "NSE", "type": "stock"},
         # BSE stocks
         {"symbol": "RELIANCE.BO", "name": "Reliance Industries Limited", "exchange": "BSE", "type": "stock"},
         {"symbol": "TCS.BO", "name": "Tata Consultancy Services Limited", "exchange": "BSE", "type": "stock"},
         {"symbol": "HDFCBANK.BO", "name": "HDFC Bank Limited", "exchange": "BSE", "type": "stock"},
     ]
     
-    query = q.upper()
-    results = []
-    
-    for stock in indian_stocks:
-        if query in stock["symbol"].upper() or query in stock["name"].upper():
-            if exchange is None or stock["exchange"] == exchange.upper():
-                results.append(StockSearch(**stock))
-    
-    return results[:10]  # Limit to 10 results
+    query = q.strip().upper()
+    built_in = [s for s in indian_stocks if query in s["symbol"] or query in s["name"].upper()]
+    from_yahoo = await asyncio.to_thread(market_service.search_symbols, query)
+
+    results = {}
+    for stock in from_yahoo + built_in:
+        if exchange is None or stock["exchange"] == exchange.upper():
+            results.setdefault(stock["symbol"], StockSearch(**stock))
+
+    return list(results.values())[:20]
 
 
 @router.get("/indices", response_model=List[MarketIndex])
@@ -267,7 +271,8 @@ async def get_market_indices():
                     change_percent=round(change_pct, 2),
                     high=data.get('dayHigh') or data.get('regularMarketDayHigh'),
                     low=data.get('dayLow') or data.get('regularMarketDayLow'),
-                    last_updated=datetime.now(timezone.utc)
+                    last_updated=datetime.now(timezone.utc),
+                    is_mock=bool(data.get('is_mock', False)),
                 ))
         except Exception as e:
             logger.warning(f"Failed to fetch index {symbol}: {e}")

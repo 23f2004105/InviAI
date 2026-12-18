@@ -50,3 +50,13 @@ def test_quote_endpoint_reports_live_and_mock_flag(client, monkeypatch):
     data = r.json()
     assert data["current_price"] == 5648197.5
     assert data["is_mock"] is False
+
+
+@pytest.mark.parametrize("is_mock", [True, False])
+def test_indices_say_whether_they_are_sample_data(client, monkeypatch, is_mock):
+    from app.routers import market
+    monkeypatch.setattr(market.market_service, "get_stock_info", lambda s: {
+        "regularMarketPrice": 100.0, "regularMarketPreviousClose": 99.0, "is_mock": is_mock})
+    rows = client.get("/api/market/indices").json()
+    assert len(rows) == 4
+    assert all(row["is_mock"] is is_mock for row in rows)

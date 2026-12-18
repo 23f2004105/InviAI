@@ -4,7 +4,9 @@
 import React, { useState, useEffect } from 'react';
 import { TrendingUp, TrendingDown, RefreshCw, IndianRupee } from 'lucide-react';
 import { Card, CardContent } from '@/app/components/ui/Card';
-import { fetchMarketIndices, MarketIndex } from '@/app/lib/marketApi';
+import { SampleBadge } from '@/app/components/ui/SampleBadge';
+import { fetchMarketIndices, keepLive, MarketIndex } from '@/app/lib/marketApi';
+import { usePolling } from '@/app/lib/usePolling';
 
 export const MarketOverview: React.FC = () => {
   const [indices, setIndices] = useState<MarketIndex[]>([]);
@@ -15,22 +17,22 @@ export const MarketOverview: React.FC = () => {
   const fetchMarketData = async () => {
     try {
       const data = await fetchMarketIndices();
-      setIndices(data);
+      setIndices((previous) => keepLive(previous, data));
+      // The time shown is when live values last arrived
+      if (data.some((index) => !index.isSample)) setLastRefresh(new Date());
     } catch (error) {
       console.error('Error fetching market data:', error);
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
-      setLastRefresh(new Date());
     }
   };
 
   useEffect(() => {
     fetchMarketData();
-    // Refresh every 60 seconds
-    const interval = setInterval(fetchMarketData, 60000);
-    return () => clearInterval(interval);
   }, []);
+
+  usePolling(fetchMarketData, 60_000);
 
   const handleRefresh = () => {
     setIsRefreshing(true);
@@ -61,6 +63,7 @@ export const MarketOverview: React.FC = () => {
         <h3 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
           <IndianRupee className="w-5 h-5" />
           Indian Market Overview
+          {indices.some((index) => index.isSample) && <SampleBadge />}
         </h3>
         <button
           onClick={handleRefresh}

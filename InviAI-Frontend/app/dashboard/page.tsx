@@ -12,8 +12,8 @@ import { Watchlist } from '@/app/components/dashboard/Watchlist';
 import { CreatePortfolioModal } from '@/app/components/dashboard/CreatePortfolioModal';
 import { ChatBot, ChatButton } from '@/app/components/chat/ChatBot';
 import { useUser } from '@/app/contexts/UserContext';
-import { getNetWorthHistory, getTopPerformers, addAsset } from '@/app/lib/api';
-import { HistoricalDataPoint, Asset } from '@/app/lib/mockData';
+import { getNetWorthHistory, addAsset } from '@/app/lib/api';
+import { HistoricalDataPoint } from '@/app/lib/mockData';
 import {
   TrendingUp,
   TrendingDown,
@@ -28,19 +28,13 @@ export default function DashboardPage() {
   const { user, portfolios, isLoading, refreshPortfolios } = useUser();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [netWorthHistory, setNetWorthHistory] = useState<HistoricalDataPoint[]>([]);
-  const [topPerformers, setTopPerformers] = useState<Asset[]>([]);
   const [dataLoading, setDataLoading] = useState(true);
   const [isChatOpen, setIsChatOpen] = useState(false);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [history, performers] = await Promise.all([
-          getNetWorthHistory(),
-          getTopPerformers()
-        ]);
-        setNetWorthHistory(history);
-        setTopPerformers(performers);
+        setNetWorthHistory(await getNetWorthHistory());
       } catch (error) {
         console.error('Error fetching dashboard data:', error);
       } finally {
@@ -52,6 +46,11 @@ export default function DashboardPage() {
       fetchData();
     }
   }, [isLoading]);
+
+  const topPerformers = portfolios
+    .flatMap((p) => p.assets)
+    .sort((a, b) => b.changePercent24h - a.changePercent24h)
+    .slice(0, 5);
 
   // Calculate total portfolio value
   const totalValue = portfolios.reduce((sum, p) => sum + p.totalValue, 0);

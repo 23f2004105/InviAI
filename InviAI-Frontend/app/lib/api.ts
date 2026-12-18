@@ -500,12 +500,6 @@ export const getMarketStats = async (): Promise<MarketStats> => {
 };
 
 // These build on getPortfolios(), which already returns mock data in demo mode
-export const getTopPerformers = async (): Promise<Asset[]> => {
-  const portfolios = await getPortfolios();
-  const allAssets: Asset[] = portfolios.flatMap(p => p.assets);
-  return allAssets.sort((a, b) => b.changePercent24h - a.changePercent24h).slice(0, 5);
-};
-
 export const getTotalValue = async (): Promise<number> => {
   const portfolios = await getPortfolios();
   return portfolios.reduce((sum, p) => sum + p.totalValue, 0);

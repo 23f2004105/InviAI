@@ -1,9 +1,13 @@
 // User Context - Manages user state and authentication
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import { User, Portfolio } from '@/app/lib/mockData';
 import { getUser, getPortfolios, isDemoSession } from '@/app/lib/api';
+import { usePolling } from '@/app/lib/usePolling';
+
+// How often holdings are re-fetched while the app is open
+const PORTFOLIO_REFRESH_MS = 60_000;
 
 interface UserContextType {
   user: User | null;
@@ -29,6 +33,8 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
   const [error, setError] = useState<string | null>(null);
 
   const [isDemo, setIsDemo] = useState(true);
+  // The login the data on screen belongs to
+  const sessionToken = useRef<string | null>(null);
 
   const messageOf = (err: unknown, fallback: string) =>
     err instanceof Error && err.message ? err.message : fallback;
@@ -46,8 +52,11 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
 
   // Fetch portfolios. On failure keep whatever was already shown.
   const fetchPortfolios = async (): Promise<string | null> => {
+    const token = localStorage.getItem('auth_token');
     try {
-      setPortfolios(await getPortfolios());
+      const data = await getPortfolios();
+      // Drop the answer if someone else signed in while it was loading
+      if (localStorage.getItem('auth_token') === token) setPortfolios(data);
       return null;
     } catch (err) {
       console.error('Error fetching portfolios:', err);
@@ -60,6 +69,7 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
     const initializeData = async () => {
       setIsLoading(true);
       setIsDemo(isDemoSession());
+      sessionToken.current = localStorage.getItem('auth_token');
       // The signed-in user changed: never carry over the previous user's
       // (or demo mode's) portfolios if the new fetch fails
       setPortfolios([]);
@@ -81,6 +91,16 @@ export const UserProvider: React.FC<UserProviderProps> = ({ children }) => {
       return () => window.removeEventListener('auth-changed', handleAuthChange);
     }
   }, []);
+
+  // Keep prices current while the app is open
+  usePolling(async () => {
+    const token = localStorage.getItem('auth_token');
+    // Signed out or session expired: stop here, or getPortfolios() would return
+    // demo holdings in place of the user's own
+    if (isLoading || !token || token !== sessionToken.current) return;
+    const errors = await Promise.all([user ? null : fetchUser(), fetchPortfolios()]);
+    if (token === sessionToken.current) setError(errors.find(Boolean) ?? null);
+  }, PORTFOLIO_REFRESH_MS);
 
   // Refresh functions
   const refreshUser = async () => {

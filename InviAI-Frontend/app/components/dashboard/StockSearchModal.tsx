@@ -49,19 +49,25 @@ export const StockSearchModal: React.FC<StockSearchModalProps> = ({
   useEffect(() => {
     if (!query.trim()) {
       setResults([]);
+      setIsSearching(false);
       return;
     }
 
+    // Set when the query changes, so a slow older search can't replace newer results
+    let outdated = false;
+    setIsSearching(true);
+
     const performSearch = async () => {
-      setIsSearching(true);
       try {
         const data = await searchStocks(query);
+        if (outdated) return;
         setResults(data.length > 0 ? data : POPULAR_STOCKS.filter(
           (s) =>
             s.symbol.toLowerCase().includes(query.toLowerCase()) ||
             s.name.toLowerCase().includes(query.toLowerCase())
         ));
       } catch (error) {
+        if (outdated) return;
         console.error('Search error:', error);
         const filtered = POPULAR_STOCKS.filter(
           (s) =>
@@ -70,12 +76,15 @@ export const StockSearchModal: React.FC<StockSearchModalProps> = ({
         );
         setResults(filtered);
       } finally {
-        setIsSearching(false);
+        if (!outdated) setIsSearching(false);
       }
     };
 
     const debounce = setTimeout(performSearch, 300);
-    return () => clearTimeout(debounce);
+    return () => {
+      outdated = true;
+      clearTimeout(debounce);
+    };
   }, [query]);
 
   const handleSelect = (stock: StockSearchResult) => {

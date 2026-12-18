@@ -76,3 +76,31 @@ def test_quote_errors_do_not_break_listing(client, db_session, monkeypatch):
     r = client.get("/api/portfolios/", headers=headers)
     assert r.status_code == 200
     assert r.json()[0]["current_value"] == 1000
+
+
+def test_refresh_button_never_saves_sample_prices(client, db_session, monkeypatch):
+    headers = register(client)
+    p = _portfolio_with_reliance(client, headers)
+    _market_moves_to(monkeypatch, 999.0, is_mock=True)
+
+    r = client.post(f"/api/portfolios/{p['id']}/assets/refresh-prices", headers=headers)
+    assert r.status_code == 200
+    assert r.json()[0]["current_price"] == 100
+
+
+def test_refresh_button_saves_live_prices(client, db_session, monkeypatch):
+    headers = register(client)
+    p = _portfolio_with_reliance(client, headers)
+    _market_moves_to(monkeypatch, 120.0)
+
+    r = client.post(f"/api/portfolios/{p['id']}/assets/refresh-prices", headers=headers)
+    assert r.json()[0]["current_price"] == 120
+
+
+def test_prices_three_minutes_old_are_refreshed(client, db_session, monkeypatch):
+    headers = register(client)
+    _portfolio_with_reliance(client, headers)
+    _age_prices(db_session, 3)
+    _market_moves_to(monkeypatch, 120.0)
+
+    assert client.get("/api/portfolios/", headers=headers).json()[0]["current_value"] == 1200

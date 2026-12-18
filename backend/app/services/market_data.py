@@ -21,6 +21,12 @@ except ImportError:
     yf = None
     pd = None
 
+# Browser-like HTTP client (installed with yfinance): Yahoo rejects plain requests
+try:
+    from curl_cffi import requests as yahoo_http
+except ImportError:
+    yahoo_http = None
+
 logger = logging.getLogger(__name__)
 
 # ========================================
@@ -80,6 +86,9 @@ class MarketDataService:
     # Seconds a fetched quote is reused before hitting the provider again
     CACHE_TTL = 120
     HISTORY_TTL = 1800  # daily price history changes at most once a day
+    SEARCH_TTL = 3600  # listed companies rarely change
+
+    YAHOO_LOOKUP_URL = "https://query1.finance.yahoo.com/v1/finance/lookup"
     
     def __init__(self):
         """Initialize market data service"""
@@ -330,6 +339,42 @@ class MarketDataService:
         days = days_map.get(period, 30)
         return self._get_mock_history(symbol, days)
     
+    def _fetch_symbol_search(self, query: str) -> List[Dict]:
+        if yahoo_http is None:
+            return []
+        try:
+            response = yahoo_http.get(
+                self.YAHOO_LOOKUP_URL,
+                # region=IN ranks Indian listings first; without it a word like
+                # "bank" returns only US companies
+                params={"query": query, "type": "equity", "start": 0, "count": 50,
+                        "region": "IN", "lang": "en-IN", "formatted": "false"},
+                impersonate="chrome",
+                timeout=8,
+            )
+            response.raise_for_status()
+            result = response.json()["finance"]["result"]
+            documents = result[0]["documents"] if result else []
+        except Exception as e:
+            logger.warning(f"Yahoo symbol search failed for {query!r}: {e}")
+            return []
+
+        exchanges = {self.NSE_SUFFIX: "NSE", self.BSE_SUFFIX: "BSE"}
+        return [
+            {"symbol": d["symbol"], "name": d.get("shortName") or d["symbol"],
+             "exchange": exchanges[d["symbol"][-3:]], "type": "stock"}
+            for d in documents
+            if d.get("symbol", "")[-3:] in exchanges
+        ]
+
+    def search_symbols(self, query: str) -> List[Dict]:
+        """
+        NSE/BSE stocks matching a company name or symbol, best match first.
+        Returns [] when Yahoo is unreachable (and tries again on the next call).
+        """
+        query = query.strip().upper()
+        return self._cached(f"search:{query}", lambda: self._fetch_symbol_search(query), self.SEARCH_TTL)
+
     def get_multiple_prices(self, symbols: List[str]) -> Dict[str, Dict]:
         """Get prices for multiple symbols"""
         results = {}

@@ -5,7 +5,9 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/app/components/ui/Card';
 import { MarketOverview as MarketOverviewWidget } from '@/app/components/dashboard/MarketOverview';
 import { TrendingUp, TrendingDown, Activity, RefreshCw, BarChart2 } from 'lucide-react';
+import { SampleBadge } from '@/app/components/ui/SampleBadge';
 import { fetchMarketOverview, StockQuote, MarketOverview } from '@/app/lib/marketApi';
+import { usePolling } from '@/app/lib/usePolling';
 
 export default function TrendsPage() {
   const [activeTab, setActiveTab] = useState<'gainers' | 'losers' | 'active'>('gainers');
@@ -15,10 +17,14 @@ export default function TrendsPage() {
   const [topLosers, setTopLosers] = useState<StockQuote[]>([]);
   const [mostActive, setMostActive] = useState<StockQuote[]>([]);
   const [breadth, setBreadth] = useState<MarketOverview['breadth']>(null);
+  const [isSample, setIsSample] = useState(false);
 
   const loadMarketData = async () => {
     try {
       const overview = await fetchMarketOverview();
+      // A failed refresh must not replace live prices with sample ones
+      if (overview.isSample && !isSample && topGainers.length > 0) return;
+      setIsSample(overview.isSample ?? false);
       setTopGainers(overview.topGainers);
       setTopLosers(overview.topLosers);
       setMostActive(overview.mostActive);
@@ -33,10 +39,9 @@ export default function TrendsPage() {
 
   useEffect(() => {
     loadMarketData();
-    // Auto-refresh every 2 minutes
-    const interval = setInterval(loadMarketData, 120000);
-    return () => clearInterval(interval);
   }, []);
+
+  usePolling(loadMarketData, 120_000);
 
   const handleRefresh = () => {
     setIsRefreshing(true);
@@ -68,6 +73,7 @@ export default function TrendsPage() {
           <p className="text-gray-600 dark:text-gray-400 mt-1">
             Live market trends and analysis from NSE & BSE
           </p>
+          {isSample && <SampleBadge />}
         </div>
         <button
           onClick={handleRefresh}

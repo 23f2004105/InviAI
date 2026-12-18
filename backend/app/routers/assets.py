@@ -98,7 +98,7 @@ def recalculate_portfolio(db: Session, portfolio: Portfolio):
 
 
 # Holdings priced longer ago than this are re-priced when portfolios are listed
-PRICE_MAX_AGE = timedelta(minutes=5)
+PRICE_MAX_AGE = timedelta(minutes=2)
 
 
 def _as_utc(value: Optional[datetime]) -> Optional[datetime]:
@@ -343,14 +343,9 @@ async def refresh_asset_prices(
 
     for asset in assets:
         price_data = market_data_service.get_current_price(asset.symbol)
-        if price_data and price_data.get("current_price"):
-            asset.current_price = price_data["current_price"]
-            asset.current_value = asset.quantity * asset.current_price
-            asset.unrealized_gain_loss = asset.current_value - asset.total_cost
-            asset.unrealized_gain_loss_percentage = (
-                (asset.unrealized_gain_loss / asset.total_cost * 100) if asset.total_cost > 0 else 0
-            )
-            asset.last_price_update = datetime.now(timezone.utc)
+        # Keep the stored price rather than save a sample one when Yahoo is down
+        if price_data and price_data.get("current_price") and not price_data.get("is_mock"):
+            _apply_price(asset, price_data["current_price"], datetime.now(timezone.utc))
 
     db.commit()
     recalculate_portfolio(db, portfolio)

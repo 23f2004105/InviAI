@@ -17,6 +17,7 @@ export interface MarketIndex {
   high: number;
   low: number;
   lastUpdated: string;
+  isSample?: boolean;   // built-in value, shown when live prices are unavailable
 }
 
 export interface StockQuote {
@@ -34,6 +35,7 @@ export interface StockQuote {
   marketCap?: number;
   peRatio?: number;
   lastUpdated: string;
+  isSample?: boolean;
 }
 
 export interface StockSearchResult {
@@ -51,6 +53,7 @@ export interface MarketOverview {
   topLosers: StockQuote[];
   mostActive: StockQuote[];
   breadth: { tracked: number; advances: number; declines: number; totalVolume: number } | null;
+  isSample?: boolean;
 }
 
 // ========================================
@@ -66,6 +69,7 @@ interface BackendMarketIndex {
   high?: number | null;
   low?: number | null;
   last_updated: string;
+  is_mock?: boolean;
 }
 
 interface BackendStockQuote {
@@ -83,6 +87,7 @@ interface BackendStockQuote {
   market_cap?: number;
   pe_ratio?: number;
   last_updated: string;
+  is_mock?: boolean;
 }
 
 interface BackendMarketOverview {
@@ -111,6 +116,7 @@ const convertIndex = (data: BackendMarketIndex): MarketIndex => ({
   high: data.high ?? data.value,
   low: data.low ?? data.value,
   lastUpdated: data.last_updated,
+  isSample: data.is_mock ?? false,
 });
 
 const convertQuote = (data: BackendStockQuote): StockQuote => ({
@@ -128,7 +134,15 @@ const convertQuote = (data: BackendStockQuote): StockQuote => ({
   marketCap: data.market_cap,
   peRatio: data.pe_ratio,
   lastUpdated: data.last_updated,
+  isSample: data.is_mock ?? false,
 });
+
+/** After a refresh, keep the last live value of any item that came back as sample data. */
+export function keepLive<T extends { symbol: string; isSample?: boolean }>(previous: T[], next: T[]): T[] {
+  return next.map((item) =>
+    (item.isSample && previous.find((p) => p.symbol === item.symbol && !p.isSample)) || item
+  );
+}
 
 // ========================================
 // Mock Data
@@ -166,7 +180,7 @@ const MOCK_INDICES: MarketIndex[] = [
     lastUpdated: new Date().toISOString(),
   },
   {
-    symbol: 'NIFTY_IT.NS',
+    symbol: '^CNXIT',
     name: 'NIFTY IT',
     price: 38925.40,
     change: 325.60,
@@ -274,11 +288,10 @@ export async function fetchMarketIndices(): Promise<MarketIndex[]> {
         return converted;
       }
     }
-    return MOCK_INDICES;
   } catch (error) {
     console.error('Error fetching indices:', error);
-    return MOCK_INDICES;
   }
+  return MOCK_INDICES.map((index) => ({ ...index, isSample: true }));
 }
 
 // Helper function to fetch with retry
@@ -307,7 +320,7 @@ export async function fetchStockQuote(symbol: string): Promise<StockQuote> {
   }
   
   // Return mock data
-  return MOCK_STOCK_PRICES[symbol] || generateMockQuote(symbol);
+  return { ...(MOCK_STOCK_PRICES[symbol] || generateMockQuote(symbol)), isSample: true };
 }
 
 export async function searchStocks(query: string): Promise<StockSearchResult[]> {
@@ -342,6 +355,7 @@ export async function fetchMarketOverview(): Promise<MarketOverview> {
         breadth: data.tracked
           ? { tracked: data.tracked, advances: data.advances ?? 0, declines: data.declines ?? 0, totalVolume: data.total_volume ?? 0 }
           : null,
+        isSample: [...(data.top_gainers ?? []), ...(data.top_losers ?? []), ...(data.most_active ?? [])].some((q) => q.is_mock),
       };
     }
   } catch (error) {
@@ -354,6 +368,7 @@ export async function fetchMarketOverview(): Promise<MarketOverview> {
 
 // Mock market overview
 const MOCK_OVERVIEW: MarketOverview = {
+  isSample: true,
   breadth: null,
   nifty50: MOCK_INDICES[0],
   sensex: MOCK_INDICES[1],

@@ -1,11 +1,13 @@
 // Watchlist Component - Track favorite stocks
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Star, Plus, X, TrendingUp, TrendingDown, RefreshCw, Eye } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/app/components/ui/Card';
 import { StockSearchModal } from './StockSearchModal';
-import { fetchStockQuote, StockQuote } from '@/app/lib/marketApi';
+import { SampleBadge } from '@/app/components/ui/SampleBadge';
+import { fetchStockQuote, keepLive, StockQuote } from '@/app/lib/marketApi';
+import { usePolling } from '@/app/lib/usePolling';
 
 // Default watchlist stocks
 const DEFAULT_WATCHLIST = [
@@ -33,6 +35,9 @@ export const Watchlist: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
+  // The list as it is now, for a fetch that started before a stock was added or removed
+  const currentSymbols = useRef<string[]>([]);
+  currentSymbols.current = watchlistSymbols;
 
   // Load watchlist from localStorage, and reload when the navbar search adds a stock
   useEffect(() => {
@@ -71,7 +76,9 @@ export const Watchlist: React.FC = () => {
         // Small delay between requests
         await new Promise(r => setTimeout(r, 100));
       }
-      setStocks(stockData.filter(Boolean));
+      if (currentSymbols.current === watchlistSymbols) {
+        setStocks((previous) => keepLive(previous, stockData.filter(Boolean)));
+      }
     } catch (error) {
       console.error('Error fetching watchlist:', error);
     } finally {
@@ -85,6 +92,8 @@ export const Watchlist: React.FC = () => {
       fetchWatchlistData();
     }
   }, [watchlistSymbols]);
+
+  usePolling(fetchWatchlistData, 60_000);
 
   const handleRefresh = () => {
     setIsRefreshing(true);
@@ -182,9 +191,13 @@ export const Watchlist: React.FC = () => {
                         <p className="font-medium text-gray-900 dark:text-white text-sm">
                           {(stock.symbol || '').replace('.NS', '').replace('.BO', '')}
                         </p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[100px]">
-                          {stock.name || stock.symbol}
-                        </p>
+                        {stock.isSample ? (
+                          <SampleBadge />
+                        ) : (
+                          <p className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[100px]">
+                            {stock.name || stock.symbol}
+                          </p>
+                        )}
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
